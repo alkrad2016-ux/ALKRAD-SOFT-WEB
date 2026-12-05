@@ -1,0 +1,30 @@
+name: Teem standalone catalogue browser test
+on:
+  push:
+    branches: [main]
+    paths: ['teem-catalog/**','teem-catalog-test.mjs','.github/workflows/teem-catalog-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate scripts and install test browser
+        run: |
+          node --check teem-catalog/app.js
+          node --check teem-catalog/sw.js
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+      - name: Test standalone catalogue on localhost
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/teem-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://localhost:8765/teem-catalog/ >/dev/null && break; sleep 1; done
+          node teem-catalog-test.mjs
